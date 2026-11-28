@@ -85,6 +85,14 @@ namespace WowVisionInstaller
         public string PinVersion;
         public string PinUrl;
         public string PinSha256;
+
+        /// <summary>
+        /// Top-level folders of the zip that are known and deliberately NOT
+        /// installed. They are no reason to refuse the package and they are
+        /// never copied. A copy the player put into AddOns themselves is left
+        /// alone.
+        /// </summary>
+        public string[] SkipRoots = new string[0];
     }
 
     /// <summary>One checkbox on the components page: a named bundle of packages.</summary>
@@ -105,6 +113,14 @@ namespace WowVisionInstaller
         public string Url;
         public string Sha256;    // null when the source is live (github release or CurseForge file)
         public long ExpectedLength;   // the size CurseForge lists for a live file; 0 = not checked
+
+        /// <summary>
+        /// "CurseForge" or "GitHub" when this package follows that source but the
+        /// lookup of its newest release failed this run (blocked, offline, too
+        /// slow), so the baked-in pin is used instead. Null when the lookup worked
+        /// or the package follows no source.
+        /// </summary>
+        public string LookupFailedSource;
     }
 
     /// <summary>
@@ -145,12 +161,25 @@ namespace WowVisionInstaller
                         // and the quest data moved to a second required folder,
                         // QuestieDB. Until installer 5.5 the plain-tag pattern
                         // rejected those tags and kept every client on 11.37.1.
+                        //
+                        // The bundle of 2026-11 (seen in v12.13.0+v1.1.5) carries a
+                        // third addon, QuestieTrace: "Data collection addon for
+                        // Questie". It records gameplay data on the player's
+                        // machine after asking once, in a dialog of its own that
+                        // is not one of the game's popups. Questie lists it as an
+                        // optional dependency and runs without it. It is left out:
+                        // nobody chose it by ticking Questie, and its question
+                        // would meet a blind player as a dialog nothing reads.
+                        // Before this the unknown folder made the installer refuse
+                        // the whole bundle, so Questie was not installed or
+                        // updated at all.
                         Key = "CurseQuestie", RequiredRoots = new[] { "Questie", "QuestieDB" },
+                        SkipRoots = new[] { "QuestieTrace" },
                         Products = AllButRetail,   // Questie has no retail build
                         GitHubRepo = "Questie/Questie", TagPrefix = "bundle/", AssetTemplate = "Questie-{name}.zip",
-                        PinVersion = "bundle/v12.1.0+v1.0.6",
-                        PinUrl = "https://github.com/Questie/Questie/releases/download/bundle%2Fv12.1.0%2Bv1.0.6/Questie-v12.1.0%2Bv1.0.6.zip",
-                        PinSha256 = "4ca2fbcbd03e050e8b8295f86bc29c6fe6044ef2db298e724f581c8c5a9a6d68",
+                        PinVersion = "bundle/v12.13.0+v1.1.5",
+                        PinUrl = "https://github.com/Questie/Questie/releases/download/bundle%2Fv12.13.0%2Bv1.1.5/Questie-v12.13.0%2Bv1.1.5.zip",
+                        PinSha256 = "bd47e4ade92cb352d3cbcf1267cc85343c01a2bc6bcc495f0fa992633a32d995",
                     },
                 },
             },
@@ -195,10 +224,19 @@ namespace WowVisionInstaller
                             "AtlasLoot_PvP",
                         },
                         CurseProjectId = 1270310,
-                        CurseFilePattern = @"^AtlasLootClassic-Continued_(\d+)\.zip$",
-                        PinVersion = "12857",
-                        PinUrl = "https://edge.forgecdn.net/files/9359/158/AtlasLootClassic-Continued_12857.zip",
-                        PinSha256 = "c9a6bdd662ecff514f49f1451d9930814a3b2691750ed282e42800c98a207694",
+                        // Since 2026-11-17 each release is published three times,
+                        // as AtlasLootContinued-ERA_N, -Anniversary_N and
+                        // -Forever_N with a number of its own. Compared on
+                        // 2026-11-23 (12991, 12992, 12993): the same 495 files,
+                        // differing only in the Version line of the TOCs, the
+                        // same folders as before plus AtlasLootContinued_Upgrades.
+                        // So one package still serves all three clients, and the
+                        // newest of the three files is taken. The older name stays
+                        // accepted.
+                        CurseFilePattern = @"^AtlasLoot(?:Classic-Continued|Continued-(?:ERA|Anniversary|Forever))_(\d+)\.zip$",
+                        PinVersion = "12997",
+                        PinUrl = "https://edge.forgecdn.net/files/9785/961/AtlasLootContinued-Forever_12997.zip",
+                        PinSha256 = "e01132b595cd0d9f37cb67ef4da594821590f7823403940cc594d00f1133e1cc",
                     },
                 },
             },
@@ -217,9 +255,9 @@ namespace WowVisionInstaller
                         RootPrefix = "Details",
                         CurseProjectId = 61284,
                         CurseFilePattern = @"^Details-Details\.(\d[\d.]*)\.zip$",
-                        PinVersion = "20261015.15339.172",
-                        PinUrl = "https://edge.forgecdn.net/files/9202/791/Details-Details.20261015.15339.172.zip",
-                        PinSha256 = "ef80d53558fe0caebcd0f8b0a585025772e36e2d4a60eea1c4d99569e0d31fc0",
+                        PinVersion = "20261109.15410.172",
+                        PinUrl = "https://edge.forgecdn.net/files/9521/145/Details-Details.20261109.15410.172.zip",
+                        PinSha256 = "5002bdd5c3e92dd59bffa3ebdfc867f980b09ed629c51dab056fb5442f92ad41",
                     },
                 },
             },
@@ -238,18 +276,18 @@ namespace WowVisionInstaller
                         Key = "CursePawnTBC", RequiredRoots = new[] { "Pawn" },
                         Products = new[] { Config.AnniversaryFlavor },
                         GitHubRepo = "VgerMods/Pawn", AssetTemplate = "{tag}-BurningCrusade.zip",
-                        PinVersion = "Pawn-2.13.17",
-                        PinUrl = "https://github.com/VgerMods/Pawn/releases/download/Pawn-2.13.17/Pawn-2.13.17-BurningCrusade.zip",
-                        PinSha256 = "e0a597b5387001b30278d21817c162c74b84cd26c77ec3d969d65b4aea8c1fd2",
+                        PinVersion = "Pawn-2.14.4",
+                        PinUrl = "https://github.com/VgerMods/Pawn/releases/download/Pawn-2.14.4/Pawn-2.14.4-BurningCrusade.zip",
+                        PinSha256 = "a637fc06eeb970bf62e975e5ff9dd8e95139a9f24fd6a612d73f202628957b49",
                     },
                     new ManagedPackage
                     {
                         Key = "CursePawnVanilla", RequiredRoots = new[] { "Pawn" },
                         Products = new[] { Config.EraFlavor },
                         GitHubRepo = "VgerMods/Pawn", AssetTemplate = "{tag}-Classic.zip",
-                        PinVersion = "Pawn-2.13.17",
-                        PinUrl = "https://github.com/VgerMods/Pawn/releases/download/Pawn-2.13.17/Pawn-2.13.17-Classic.zip",
-                        PinSha256 = "26ae9f704953417b0898c6950cd64a3cd25f994108e2d052f9929417c0f82cbe",
+                        PinVersion = "Pawn-2.14.4",
+                        PinUrl = "https://github.com/VgerMods/Pawn/releases/download/Pawn-2.14.4/Pawn-2.14.4-Classic.zip",
+                        PinSha256 = "e1cb0ce7157e8ff48aae07afc1dd36c6327d081c0e31e575b4ad7ee2013250d5",
                     },
                     new ManagedPackage
                     {
@@ -258,27 +296,27 @@ namespace WowVisionInstaller
                         Key = "CursePawnForever", RequiredRoots = new[] { "Pawn" },
                         Products = new[] { Config.ForeverFlavor },
                         GitHubRepo = "VgerMods/Pawn", AssetTemplate = "{tag}-Forever.zip",
-                        PinVersion = "Pawn-2.13.17",
-                        PinUrl = "https://github.com/VgerMods/Pawn/releases/download/Pawn-2.13.17/Pawn-2.13.17-Forever.zip",
-                        PinSha256 = "5b23160af66be3d70a46075eb7073dd43d398a3aea9d8ad29974f4063c30a216",
+                        PinVersion = "Pawn-2.14.4",
+                        PinUrl = "https://github.com/VgerMods/Pawn/releases/download/Pawn-2.14.4/Pawn-2.14.4-Forever.zip",
+                        PinSha256 = "9e043fe917de294f32b57f809e9c6dfb7bf6985f9f878f3ffbff27f984e5ee32",
                     },
                     new ManagedPackage
                     {
                         Key = "CursePawnMists", RequiredRoots = new[] { "Pawn" },
                         Products = new[] { Config.MistsFlavor },
                         GitHubRepo = "VgerMods/Pawn", AssetTemplate = "{tag}-Pandaria.zip",
-                        PinVersion = "Pawn-2.13.17",
-                        PinUrl = "https://github.com/VgerMods/Pawn/releases/download/Pawn-2.13.17/Pawn-2.13.17-Pandaria.zip",
-                        PinSha256 = "5946ab157cd4ced2bbe433810d742caaf976b226f7e81351290a9dc7b48f4f3e",
+                        PinVersion = "Pawn-2.14.4",
+                        PinUrl = "https://github.com/VgerMods/Pawn/releases/download/Pawn-2.14.4/Pawn-2.14.4-Pandaria.zip",
+                        PinSha256 = "df92388a0c6513c39512605611be47f39ceacc9e84f63c0eb25829be60125853",
                     },
                     new ManagedPackage
                     {
                         Key = "CursePawnRetail", RequiredRoots = new[] { "Pawn" },
                         Products = new[] { Config.RetailFlavor },
                         GitHubRepo = "VgerMods/Pawn", AssetTemplate = "{tag}.zip",
-                        PinVersion = "Pawn-2.13.17",
-                        PinUrl = "https://github.com/VgerMods/Pawn/releases/download/Pawn-2.13.17/Pawn-2.13.17.zip",
-                        PinSha256 = "4f7a9f6d22a43a4f26e12097d660738810a233ae981901fd4b036dc9637b463c",
+                        PinVersion = "Pawn-2.14.4",
+                        PinUrl = "https://github.com/VgerMods/Pawn/releases/download/Pawn-2.14.4/Pawn-2.14.4.zip",
+                        PinSha256 = "bfb924cde412b718204b82298ffe618b793779741e43ba78df8bcef1d6e84e2e",
                     },
                 },
             },
@@ -296,9 +334,9 @@ namespace WowVisionInstaller
                         RequiredRoots = new[] { "DBM-Core", "DBM-GUI", "DBM-StatusBarTimers" },
                         RootPrefix = "DBM-",
                         GitHubRepo = "DeadlyBossMods/DeadlyBossMods", AssetTemplate = "DBM-Core-{tag}.zip",
-                        PinVersion = "12.1.14",
-                        PinUrl = "https://github.com/DeadlyBossMods/DeadlyBossMods/releases/download/12.1.14/DBM-Core-12.1.14.zip",
-                        PinSha256 = "d073b8b6e37efa877e4bb18d4dc736206f64868eabd91674c356d0313c21a2e8",
+                        PinVersion = "12.1.23",
+                        PinUrl = "https://github.com/DeadlyBossMods/DeadlyBossMods/releases/download/12.1.23/DBM-Core-12.1.23.zip",
+                        PinSha256 = "7b78bad217c9067bcc962c107758ad4ee3972a8654e17fccae8041a436503326",
                     },
                     new ManagedPackage
                     {
@@ -306,9 +344,9 @@ namespace WowVisionInstaller
                         Key = "DBMRaidsBC", RequiredRoots = new[] { "DBM-Raids-BC" }, RootPrefix = "DBM-",
                         Products = new[] { Config.AnniversaryFlavor },
                         GitHubRepo = "DeadlyBossMods/DBM-BurningCrusade", AssetTemplate = "DBM-Raids-BC-{tag}.zip",
-                        PinVersion = "r21",
-                        PinUrl = "https://github.com/DeadlyBossMods/DBM-BurningCrusade/releases/download/r21/DBM-Raids-BC-r21.zip",
-                        PinSha256 = "27f58b47e56d7372de8c99c1f3181b6c1a9d5db7644ff09c4bc2aafbf9d6bff0",
+                        PinVersion = "r22",
+                        PinUrl = "https://github.com/DeadlyBossMods/DBM-BurningCrusade/releases/download/r22/DBM-Raids-BC-r22.zip",
+                        PinSha256 = "70827fde1bd5ab6f63e7635590c52ae2866052ad9aff5f1095b8bb9c5a8979d3",
                     },
                     new ManagedPackage
                     {
@@ -317,9 +355,9 @@ namespace WowVisionInstaller
                         Key = "DBMRaidsVanilla", RequiredRoots = new[] { "DBM-Raids-Vanilla" }, RootPrefix = "DBM-",
                         Products = new[] { Config.EraFlavor, Config.ForeverFlavor },
                         GitHubRepo = "DeadlyBossMods/DBM-Vanilla", AssetTemplate = "DBM-Vanilla_SoD-{tag}.zip",
-                        PinVersion = "r832",
-                        PinUrl = "https://github.com/DeadlyBossMods/DBM-Vanilla/releases/download/r832/DBM-Vanilla_SoD-r832.zip",
-                        PinSha256 = "1c02e96a45de723dce1c56c2f9428f767447496434d81dc191d2e8e9a63ed61d",
+                        PinVersion = "r835",
+                        PinUrl = "https://github.com/DeadlyBossMods/DBM-Vanilla/releases/download/r835/DBM-Vanilla_SoD-r835.zip",
+                        PinSha256 = "a20cbdd7f7ebfbad09bb549750deb8d5fe7fe826ac49b3c60318238febb38358",
                     },
                     new ManagedPackage
                     {
@@ -337,9 +375,9 @@ namespace WowVisionInstaller
                         // One zip carries the dungeon folders of every era.
                         Key = "DBMDungeons", RequiredRoots = new[] { "DBM-Party-BC", "DBM-Party-Vanilla" }, RootPrefix = "DBM-",
                         GitHubRepo = "DeadlyBossMods/DBM-Dungeons", AssetTemplate = "DBM-Dungeons-{tag}.zip",
-                        PinVersion = "r266",
-                        PinUrl = "https://github.com/DeadlyBossMods/DBM-Dungeons/releases/download/r266/DBM-Dungeons-r266.zip",
-                        PinSha256 = "e1684a59a31940af9bf6dfde8a920e8feaf7ba90f439b5916c975d8b64fff96c",
+                        PinVersion = "r272",
+                        PinUrl = "https://github.com/DeadlyBossMods/DBM-Dungeons/releases/download/r272/DBM-Dungeons-r272.zip",
+                        PinSha256 = "a9470ebd94b01ccacea2fd0c3354425bc819c941746ea20550c574003bb17bd3",
                     },
                 },
             },
@@ -357,9 +395,9 @@ namespace WowVisionInstaller
                         // would load the retail GTFO_Mainline.toc on WoW Forever.
                         CurseProjectId = 20697,
                         CurseFilePattern = @"^GTFO-(\d[\d.]*)\.zip$",
-                        PinVersion = "6.12.2",
-                        PinUrl = "https://edge.forgecdn.net/files/9208/630/GTFO-6.12.2.zip",
-                        PinSha256 = "453ea508547640b3d6e5d565c260b87b9db73e03952f2299624b4711de0b038c",
+                        PinVersion = "6.12.4",
+                        PinUrl = "https://edge.forgecdn.net/files/9695/357/GTFO-6.12.4.zip",
+                        PinSha256 = "d23b6097944d3dfa5d6958df5a3c6182e2c628657b19654c50278baaf504c14e",
                     },
                 },
             },
@@ -373,9 +411,9 @@ namespace WowVisionInstaller
                     {
                         Key = "BugSack", RequiredRoots = new[] { "BugSack" },
                         GitHubRepo = "funkydude/BugSack", AssetTemplate = "BugSack-{tag}.zip",
-                        PinVersion = "v12.1.7",
-                        PinUrl = "https://github.com/funkydude/BugSack/releases/download/v12.1.7/BugSack-v12.1.7.zip",
-                        PinSha256 = "ff93f1a141c889bdc6da604bae547d1b03e8c9b8fbbea27bf26fdc8c6c735308",
+                        PinVersion = "v12.1.9",
+                        PinUrl = "https://github.com/funkydude/BugSack/releases/download/v12.1.9/BugSack-v12.1.9.zip",
+                        PinSha256 = "2b3a96d352b5fc351dfc62628ea1c75fe86c837cc59967455e1ac482a1b92ac1",
                     },
                     new ManagedPackage
                     {
@@ -403,12 +441,7 @@ namespace WowVisionInstaller
         /// </summary>
         public static void ResolveAll(GitHubClient github, TimeSpan timeout)
         {
-            foreach (var entry in Entries)
-                foreach (var pkg in entry.Packages)
-                    _resolved[pkg.Key] = new ResolvedManagedPackage
-                    {
-                        Package = pkg, Version = pkg.PinVersion, Url = pkg.PinUrl, Sha256 = pkg.PinSha256,
-                    };
+            SeedPins();
 
             var tasks = new List<Task>();
             foreach (var entry in Entries)
@@ -420,19 +453,11 @@ namespace WowVisionInstaller
                     {
                         tasks.Add(Task.Run(async () =>
                         {
-                            var f = await CurseForge.ResolveLatestAsync(github, p.CurseProjectId,
-                                                                        p.CurseFilePattern, timeout);
-                            if (f == null) return;
-                            // The newest file IS the pin: keep the pin's checksum.
-                            bool isPin = string.Equals(f.Version, p.PinVersion, StringComparison.OrdinalIgnoreCase);
-                            var r = new ResolvedManagedPackage
-                            {
-                                Package = p, Version = f.Version, ExpectedLength = f.Length,
-                                Url = isPin ? p.PinUrl : CurseForge.DownloadUrl(f.Id, f.FileName),
-                                Sha256 = isPin ? p.PinSha256 : null,
-                            };
-                            lock (_resolved) _resolved[p.Key] = r;
-                            Logger.Info($"{p.Key}: newest CurseForge file {f.FileName} (project {p.CurseProjectId}).");
+                            var look = await CurseForge.LookUpLatestAsync(github, p.CurseProjectId,
+                                                                          p.CurseFilePattern, timeout);
+                            ApplyCurseLookup(p, look);
+                            if (look.File != null)
+                                Logger.Info($"{p.Key}: newest CurseForge file {look.File.FileName} (project {p.CurseProjectId}).");
                         }));
                         continue;
                     }
@@ -450,7 +475,7 @@ namespace WowVisionInstaller
                             Url = $"https://github.com/{p.GitHubRepo}/releases/download/" +
                                   $"{Uri.EscapeDataString(tag)}/{Uri.EscapeDataString(asset)}",
                         };
-                        lock (_resolved) _resolved[p.Key] = r;
+                        SetResolved(r);
                         Logger.Info($"{p.Key}: latest release {tag} on {p.GitHubRepo}.");
                     }));
                 }
@@ -458,6 +483,96 @@ namespace WowVisionInstaller
 
             try { Task.WaitAll(tasks.ToArray(), timeout); }
             catch (Exception ex) { Logger.Warning($"Managed addon resolution: {ex.Message}"); }
+
+            lock (_resolved)
+                foreach (var r in _resolved.Values)
+                    if (r.LookupFailedSource != null)
+                        Logger.Warning($"{r.Package.Key}: newest release not found on {r.LookupFailedSource}; " +
+                                       $"using the built-in version {r.Version}.");
+        }
+
+        /// <summary>
+        /// Every package on its pin, each one with a live source marked as not
+        /// looked up yet; a lookup that succeeds replaces its package's entry.
+        /// </summary>
+        internal static void SeedPins()
+        {
+            lock (_resolved)
+                foreach (var entry in Entries)
+                    foreach (var pkg in entry.Packages)
+                        _resolved[pkg.Key] = new ResolvedManagedPackage
+                        {
+                            Package = pkg, Version = pkg.PinVersion, Url = pkg.PinUrl, Sha256 = pkg.PinSha256,
+                            LookupFailedSource = LiveSource(pkg),
+                        };
+        }
+
+        /// <summary>
+        /// Records what CurseForge said about one package. No answer leaves the
+        /// package marked as a failed lookup (the player is told). An answer
+        /// without a file under a name we know keeps the pin WITHOUT that mark:
+        /// the source did answer, and telling every player on every run about a
+        /// renamed zip helps nobody. The log has it.
+        /// </summary>
+        internal static void ApplyCurseLookup(ManagedPackage p, CurseForge.CurseLookup look)
+        {
+            if (look == null || !look.Answered) return;
+            var f = look.File;
+            if (f == null)
+            {
+                SetResolved(new ResolvedManagedPackage
+                {
+                    Package = p, Version = p.PinVersion, Url = p.PinUrl, Sha256 = p.PinSha256,
+                });
+                return;
+            }
+            // The newest file IS the pin: keep the pin's checksum.
+            bool isPin = string.Equals(f.Version, p.PinVersion, StringComparison.OrdinalIgnoreCase);
+            SetResolved(new ResolvedManagedPackage
+            {
+                Package = p, Version = f.Version, ExpectedLength = f.Length,
+                Url = isPin ? p.PinUrl : CurseForge.DownloadUrl(f.Id, f.FileName),
+                Sha256 = isPin ? p.PinSha256 : null,
+            });
+        }
+
+        /// <summary>Records where one package resolved to this run.</summary>
+        internal static void SetResolved(ResolvedManagedPackage r)
+        {
+            lock (_resolved) _resolved[r.Package.Key] = r;
+        }
+
+        /// <summary>Where a package looks up its newest release, or null for a pin-only package.</summary>
+        internal static string LiveSource(ManagedPackage pkg) =>
+            pkg.CurseProjectId > 0 ? "CurseForge" :
+            !string.IsNullOrEmpty(pkg.GitHubRepo) ? "GitHub" : null;
+
+        /// <summary>
+        /// One sentence for the player when the newest release of a wanted extra
+        /// addon could not be looked up and its built-in version is used instead,
+        /// e.g. "Could not check online for newer versions of: Details (built-in
+        /// 20261109.15410.172). CurseForge did not answer. …"; null when every
+        /// lookup worked. Only entries that are switched on and exist for one of
+        /// <paramref name="products"/> count. Said whether or not anything is
+        /// installed this run: a player kept on an old pin hears it every time.
+        /// </summary>
+        public static string LookupFailureNotice(IDictionary<string, bool> enabled, IEnumerable<string> products)
+        {
+            var productList = products.Distinct().ToList();
+            var names = new List<string>();
+            var sources = new List<string>();
+            foreach (var entry in Entries)
+            {
+                if (!enabled.TryGetValue(entry.PrefKey, out bool on) || !on) continue;
+                var failed = productList.SelectMany(p => PackagesFor(entry, p)).Distinct()
+                                        .Select(Resolved).Where(r => r.LookupFailedSource != null).ToList();
+                if (failed.Count == 0) continue;
+                names.Add($"{entry.DisplayName} ({Loc.Format("managed.builtIn", DisplayVersion(failed[0].Version))})");
+                foreach (var r in failed)
+                    if (!sources.Contains(r.LookupFailedSource)) sources.Add(r.LookupFailedSource);
+            }
+            if (names.Count == 0) return null;
+            return Loc.Format("managed.lookupFailed", string.Join(", ", names), string.Join(", ", sources));
         }
 
         public static ResolvedManagedPackage Resolved(ManagedPackage pkg)
@@ -509,13 +624,72 @@ namespace WowVisionInstaller
         /// Manifest value recorded when a package's zip turned out to carry no TOC
         /// for the client (a release that dropped it). Keeps the next run from
         /// downloading the same zip again; a newer release is tried afresh.
+        ///
+        /// The "@2" is the rule's generation. Markers written before installer
+        /// 1.8 read "unavailable:&lt;version&gt;" and came from a check that did
+        /// not know WoW Forever's _Forever TOCs: they wrongly parked Questie on
+        /// that client. They no longer match, so such a package is tried again
+        /// once. Raise the number whenever the check learns something that could
+        /// turn an old "unavailable" into "available".
         /// </summary>
-        internal static string UnavailableMarker(string version) => "unavailable:" + version;
+        internal static string UnavailableMarker(string version) => "unavailable@2:" + version;
 
         /// <summary>True when this release of the package was found unusable for this client.</summary>
         internal static bool KnownUnavailable(InstallManifest manifest, ManagedPackage pkg) =>
             string.Equals(manifest.GetTag(pkg.Key), UnavailableMarker(Resolved(pkg).Version),
                           StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// Compares two versions of ONE package by the numbers in them, left to
+        /// right: "6.12.4" is newer than "6.12.3", "r837" than "r835",
+        /// "bundle/v12.13.0+v1.1.5" than "bundle/v12.11.1+v1.1.3". Positive when
+        /// <paramref name="a"/> is the newer one, 0 when they are the same or
+        /// carry no numbers to tell by.
+        /// </summary>
+        internal static int CompareVersions(string a, string b)
+        {
+            var x = VersionNumbers(a);
+            var y = VersionNumbers(b);
+            for (int i = 0; i < Math.Min(x.Count, y.Count); i++)
+                if (x[i] != y[i]) return x[i] > y[i] ? 1 : -1;
+            return x.Count.CompareTo(y.Count);
+        }
+
+        private static List<decimal> VersionNumbers(string version)
+        {
+            var numbers = new List<decimal>();
+            var digits = new System.Text.StringBuilder();
+            foreach (char c in (version ?? "") + " ")
+            {
+                if (c >= '0' && c <= '9') { digits.Append(c); continue; }
+                if (digits.Length == 0) continue;
+                numbers.Add(decimal.TryParse(digits.ToString(), out decimal n) ? n : 0);
+                digits.Clear();
+            }
+            return numbers;
+        }
+
+        /// <summary>
+        /// True when the package's newest release could not be looked up this
+        /// run and what is installed is NEWER than the built-in version the
+        /// installer fell back to. The installed one is then kept: without this
+        /// a single refused or timed-out lookup put the older built-in version
+        /// over it, and the next working lookup put the newer one back. A
+        /// built-in version that is newer than the installed one is still
+        /// installed: that is how a player CurseForge refuses (HTTP 403 for
+        /// every program, reported 2026-11-24) gets updates at all.
+        /// A lookup that WORKED is always followed, also back to an older release.
+        /// </summary>
+        internal static bool KeepsNewerInstall(string addonsFolder, InstallManifest manifest, ManagedPackage pkg)
+        {
+            var resolved = Resolved(pkg);
+            if (resolved.LookupFailedSource == null) return false;
+            string current = manifest.GetTag(pkg.Key);
+            if (string.IsNullOrEmpty(current) ||
+                current.StartsWith("unavailable", StringComparison.OrdinalIgnoreCase)) return false;
+            if (pkg.RequiredRoots.Any(r => !Directory.Exists(Path.Combine(addonsFolder, r)))) return false;
+            return CompareVersions(current, resolved.Version) > 0;
+        }
 
         /// <summary>True when every required folder of every applicable package exists on disk.</summary>
         public static bool EntryInstalled(string addonsFolder, string product, ManagedEntry entry) =>
@@ -536,7 +710,8 @@ namespace WowVisionInstaller
                 if (KnownUnavailable(manifest, pkg)) continue;
                 var resolved = Resolved(pkg);
                 string current = manifest.GetTag(pkg.Key);
-                if (!string.Equals(current, resolved.Version, StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(current, resolved.Version, StringComparison.OrdinalIgnoreCase) &&
+                    !KeepsNewerInstall(addonsFolder, manifest, pkg))
                     return true;
                 if (pkg.RequiredRoots.Any(r => !Directory.Exists(Path.Combine(addonsFolder, r))))
                     return true;
@@ -683,11 +858,14 @@ namespace WowVisionInstaller
                 return true;
             }
 
+            bool keepsNewer = !force && ManagedAddons.KeepsNewerInstall(addonsFolder, manifest, pkg);
+            if (keepsNewer)
+                Logger.Info($"{pkg.Key}: installed {current} is newer than the built-in {resolved.Version}; kept.");
             if (!force && rootsPresent &&
-                string.Equals(current, resolved.Version, StringComparison.OrdinalIgnoreCase))
+                (keepsNewer || string.Equals(current, resolved.Version, StringComparison.OrdinalIgnoreCase)))
             {
                 report(new InstallProgress { Addon = entry.DisplayName, Phase = "skip",
-                    Percent = 100, Message = Loc.Format("ai.upToDate", entry.DisplayName, resolved.Version) });
+                    Percent = 100, Message = Loc.Format("ai.upToDate", entry.DisplayName, keepsNewer ? current : resolved.Version) });
                 return RemoveObsoleteRoots(addonsFolder, entry, pkg, report);
             }
 
@@ -753,6 +931,13 @@ namespace WowVisionInstaller
                 // folder must be expected (or match the prefix) and carry a TOC;
                 // every required folder must actually be in the zip.
                 var roots = Directory.GetDirectories(staging).Select(Path.GetFileName).ToList();
+                // Folders the package is known to carry and that are left out on
+                // purpose: not checked, not copied.
+                foreach (var skipped in roots.Where(r => pkg.SkipRoots.Contains(r, StringComparer.OrdinalIgnoreCase)).ToList())
+                {
+                    roots.Remove(skipped);
+                    Logger.Info($"{pkg.Key}: folder '{skipped}' is left out on purpose; not installed.");
+                }
                 if (Directory.GetFiles(staging).Length > 0)
                 {
                     Logger.Warning($"{pkg.Key}: loose files at the zip root — refusing.");

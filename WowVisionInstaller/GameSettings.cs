@@ -7,6 +7,21 @@ namespace WowVisionInstaller
 {
     public enum CVarScope { Global, Account }
 
+    /// <summary>Whether a client's game settings are in place, and if not, what is in the way.</summary>
+    public enum SetupState
+    {
+        /// <summary>Every required setting is set.</summary>
+        Complete,
+        /// <summary>A setting is missing and can be written now (with the game closed).</summary>
+        CanFinish,
+        /// <summary>
+        /// The account setting cannot be written yet. The game creates the
+        /// account's folder at the first login, and there is none. Nothing
+        /// but a second run after that login gets the setting written.
+        /// </summary>
+        NeedsFirstLogin,
+    }
+
     /// <summary>One game-client CVar we keep set so WowVision works for a blind user.</summary>
     public class CVarSpec
     {
@@ -48,7 +63,9 @@ namespace WowVisionInstaller
         {
             try
             {
-                var interfaceDir = Directory.GetParent(addonsFolder); // Interface
+                // TrimEnd: GetParent of "...\AddOns\" is AddOns itself, which
+                // would look for WTF inside Interface and skip the settings.
+                var interfaceDir = Directory.GetParent(addonsFolder.TrimEnd('\\', '/')); // Interface
                 var flavor = interfaceDir?.Parent;                    // <flavor>
                 return flavor == null ? null : Path.Combine(flavor.FullName, "WTF");
             }
@@ -135,6 +152,22 @@ namespace WowVisionInstaller
             return issues;
         }
 
+        /// <summary>
+        /// Where this client stands (read-only, safe while the game runs). A
+        /// setting that can be written now comes first: a client with no
+        /// account folder and no checkAddonVersion still has work for this run,
+        /// and reports the first login once that is done. A reported case
+        /// (Discord, 2026-11-23): installed before the first login, the game
+        /// refused the scripts behind WowVision's keys, and nothing said that
+        /// a second run was needed.
+        /// </summary>
+        public static SetupState State(string addonsFolder)
+        {
+            if (CheckNeeded(addonsFolder).Count > 0) return SetupState.CanFinish;
+            if (AccountConfigCaches(addonsFolder).Count == 0) return SetupState.NeedsFirstLogin;
+            return SetupState.Complete;
+        }
+
         // --- apply (GAME MUST BE CLOSED) ---
 
         /// <summary>Writes every required CVar idempotently. Reports each change.</summary>
@@ -151,8 +184,11 @@ namespace WowVisionInstaller
             {
                 if (cv.Scope == CVarScope.Global)
                 {
-                    if (SetCVarInFile(ConfigWtf(addonsFolder), cv.Name, cv.Value))
+                    string file = ConfigWtf(addonsFolder);
+                    if (SetCVarInFile(file, cv.Name, cv.Value, out string error))
                         report?.Invoke(Loc.Format("gs.setGlobal", cv.Name, cv.Value));
+                    else if (error != null)
+                        report?.Invoke(Loc.Format("gs.failed", cv.Name, file, error));
                 }
                 else
                 {
@@ -163,8 +199,12 @@ namespace WowVisionInstaller
                         continue;
                     }
                     foreach (var cache in caches)
-                        if (SetCVarInFile(cache, cv.Name, cv.Value))
+                    {
+                        if (SetCVarInFile(cache, cv.Name, cv.Value, out string error))
                             report?.Invoke(Loc.Format("gs.setAccount", cv.Name, cv.Value));
+                        else if (error != null)
+                            report?.Invoke(Loc.Format("gs.failed", cv.Name, cache, error));
+                    }
                 }
             }
         }
@@ -175,9 +215,12 @@ namespace WowVisionInstaller
         /// <summary>
         /// Idempotent: replace the existing SET line, else append. Creates the
         /// file if missing. Returns true if it actually wrote a change.
+        /// <paramref name="error"/> is set when the write failed (false is then
+        /// a failure, not "already right"), so the caller can say so out loud.
         /// </summary>
-        private static bool SetCVarInFile(string file, string name, string value)
+        private static bool SetCVarInFile(string file, string name, string value, out string error)
         {
+            error = null;
             try
             {
                 string canonical = $"SET {name} \"{value}\"";
@@ -215,6 +258,7 @@ namespace WowVisionInstaller
             catch (Exception ex)
             {
                 Logger.Warning($"Could not set {name} in {file}: {ex.Message}");
+                error = ex.Message.TrimEnd('.', ' ');   // the message adds its own full stop
                 return false;
             }
         }
