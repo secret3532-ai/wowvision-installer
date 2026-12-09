@@ -152,10 +152,15 @@ namespace WowVisionInstaller
             try
             {
                 string text = File.ReadAllText(Path.Combine(toolDir, "v2", "START.ahk"));
-                Match m = Regex.Match(text, "gToolVersion\\s*:=\\s*\"([^\"]+)\"");
-                return m.Success && VersionParts(m.Groups[1].Value) != null ? m.Groups[1].Value.Trim() : null;
+                return ParseDriverVersion(text);
             }
             catch { return null; }
+        }
+
+        internal static string ParseDriverVersion(string text)
+        {
+            Match m = Regex.Match(text, "gToolVersion\\s*:=\\s*\"([^\"]+)\"");
+            return m.Success && VersionParts(m.Groups[1].Value) != null ? m.Groups[1].Value.Trim() : null;
         }
 
         /// <summary>"4.2" -> {4, 2}; null for anything that is not a plain dotted version.</summary>

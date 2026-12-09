@@ -879,21 +879,33 @@ namespace WowVisionInstaller
                 string tool = Path.Combine(root, "WoW Login Tool");
                 Directory.CreateDirectory(Path.Combine(tool, "v2"));
                 Directory.CreateDirectory(Path.Combine(tool, "data", "localization"));
-                File.WriteAllText(Path.Combine(tool, "v2", "START.ahk"), "upstream");
+                string start = Path.Combine(tool, "v2", "START.ahk");
+                string upstream = "global gToolVersion := \"4.3\"";
+                string korean = upstream + "\n; Korean driver";
+                File.WriteAllText(start, upstream);
                 File.WriteAllText(Path.Combine(tool, "data", "settings.ini"), "user");
                 File.WriteAllText(Path.Combine(tool, "data", "localization", "enEN.txt"), "en");
                 byte[] good = makeZip(new Dictionary<string, string> {
-                    ["v2/START.ahk"] = "ko start", ["data/localization/koKR.txt"] = "ko",
+                    ["v2/START.ahk"] = korean, ["data/localization/koKR.txt"] = "ko",
                     ["helper/SkuLoginSense.exe"] = "exe", ["data/settings.ini"] = "payload settings" });
 
                 Check("applied to an installed login tool", KoreanLoginTool.ApplyFrom(new MemoryStream(good), tool));
-                Check("Korean files written", File.ReadAllText(Path.Combine(tool, "v2", "START.ahk")) == "ko start"
+                Check("Korean files written", File.ReadAllText(start) == korean
                       && File.Exists(Path.Combine(tool, "data", "localization", "koKR.txt"))
                       && File.Exists(Path.Combine(tool, "helper", "SkuLoginSense.exe")));
                 Check("user settings.ini never overwritten", File.ReadAllText(Path.Combine(tool, "data", "settings.ini")) == "user");
                 Check("files not in the payload kept", File.ReadAllText(Path.Combine(tool, "data", "localization", "enEN.txt")) == "en");
                 Check("second run gives the same files", KoreanLoginTool.ApplyFrom(new MemoryStream(good), tool)
-                      && File.ReadAllText(Path.Combine(tool, "v2", "START.ahk")) == "ko start");
+                      && File.ReadAllText(start) == korean);
+
+                string newer = "global gToolVersion := \"4.4\"";
+                string helper = Path.Combine(tool, "helper", "SkuLoginSense.exe");
+                File.WriteAllText(start, newer);
+                File.WriteAllText(helper, "new helper");
+                Check("older Korean files do not overwrite a newer login tool",
+                      !KoreanLoginTool.ApplyFrom(new MemoryStream(good), tool)
+                      && File.ReadAllText(start) == newer && File.ReadAllText(helper) == "new helper");
+                File.WriteAllText(start, korean);
 
                 // A payload without the Korean strings, or with a path outside the tool
                 // folder, must fail before writing anything.
@@ -905,7 +917,7 @@ namespace WowVisionInstaller
                     try { KoreanLoginTool.ApplyFrom(new MemoryStream(makeZip(bad)), tool); }
                     catch (InvalidOperationException) { threw = true; }
                     Check("bad payload throws (" + string.Join(",", bad.Keys) + ")", threw);
-                    Check("bad payload writes nothing", File.ReadAllText(Path.Combine(tool, "v2", "START.ahk")) == "ko start");
+                    Check("bad payload writes nothing", File.ReadAllText(start) == korean);
                 }
                 Check("nothing written outside the tool folder", !File.Exists(Path.Combine(root, "escape.txt")));
 

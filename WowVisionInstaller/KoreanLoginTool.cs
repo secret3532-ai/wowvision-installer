@@ -59,6 +59,15 @@ namespace WowVisionInstaller
                 var files = zip.Entries.Where(e => !e.FullName.EndsWith("/")).ToList();
                 if (!files.Any(e => e.FullName == KoreanStrings))
                     throw new InvalidOperationException("The Korean login tool payload has no " + KoreanStrings + ".");
+                var driver = zip.GetEntry("v2/START.ahk");
+                if (driver == null)
+                    throw new InvalidOperationException("The Korean login tool payload has no driver.");
+                string payloadVersion;
+                using (var reader = new StreamReader(driver.Open()))
+                    payloadVersion = LoginToolInstaller.ParseDriverVersion(reader.ReadToEnd());
+                if (payloadVersion == null)
+                    throw new InvalidOperationException("The Korean login tool payload has no valid version.");
+
                 var targets = new List<KeyValuePair<ZipArchiveEntry, string>>();
                 foreach (var e in files)
                 {
@@ -67,6 +76,13 @@ namespace WowVisionInstaller
                     if (!dest.StartsWith(root, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidOperationException("The Korean login tool payload points outside the tool folder: " + e.FullName);
                     targets.Add(new KeyValuePair<ZipArchiveEntry, string>(e, dest));
+                }
+
+                string deployedVersion = LoginToolInstaller.DeployedVersion(toolDir);
+                if (deployedVersion != payloadVersion)
+                {
+                    Logger.Info($"Skipping Korean login tool {payloadVersion}: installed version is {deployedVersion ?? "unknown"}.");
+                    return false;
                 }
 
                 foreach (var t in targets)
